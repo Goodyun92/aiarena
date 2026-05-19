@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Arena — 모델 비교 대시보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'float': 'float 6s ease-in-out infinite',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-10px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background: #0f0f1a; }
+    .gradient-text {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .card-glow {
+      box-shadow: 0 0 30px rgba(102, 126, 234, 0.15);
+      transition: box-shadow 0.3s ease;
+    }
+    .card-glow:hover {
+      box-shadow: 0 0 50px rgba(102, 126, 234, 0.35);
+    }
+    .model-badge {
+      transition: all 0.2s ease;
+    }
+    .model-badge:hover {
+      transform: translateY(-2px);
+    }
+    textarea:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.5);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #764ba2 0%, #f093fb 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+    }
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+    .stars {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .star {
+      position: absolute;
+      width: 2px; height: 2px;
+      background: white;
+      border-radius: 50%;
+      animation: twinkle var(--duration) ease-in-out infinite;
+      opacity: var(--opacity);
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: var(--opacity); }
+      50% { opacity: 0.1; }
+    }
+  </style>
+</head>
+<body class="min-h-screen text-white flex flex-col">
+
+  <!-- Starfield background -->
+  <div class="stars" id="stars"></div>
+
+  <!-- Navigation -->
+  <nav class="relative z-10 border-b border-white/10 bg-black/30 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-lg font-bold shadow-lg">⚔</div>
+        <span class="text-xl font-bold gradient-text">AI Arena</span>
+      </a>
+      <div class="flex items-center gap-2">
+        <a href="/" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition-all">
+          🆚 비교 시작
+        </a>
+        <a href="/history" class="px-4 py-2 rounded-lg hover:bg-white/10 text-sm font-medium text-white/70 hover:text-white transition-all">
+          📋 히스토리
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-16">
+
+    <!-- Title -->
+    <div class="text-center mb-12 animate-float">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-500/20 border border-purple-500/30 text-purple-300 text-sm font-medium mb-6">
+        <span class="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
+        5개 AI 모델 실시간 병렬 비교
+      </div>
+      <h1 class="text-5xl md:text-6xl font-black mb-4 leading-tight">
+        <span class="gradient-text">AI Arena</span>
+      </h1>
+      <p class="text-xl text-white/60 max-w-2xl mx-auto leading-relaxed">
+        하나의 질문으로 <strong class="text-white/90">GPT-4o</strong>, <strong class="text-white/90">Claude 3.5</strong>,
+        <strong class="text-white/90">Gemini</strong> 등 최강 AI들의 답변 속도와 품질을 동시에 비교하세요.
+      </p>
+    </div>
+
+    <!-- Model Badges -->
+    <div class="flex flex-wrap justify-center gap-3 mb-10">
+      <span class="model-badge px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">🤖 GPT-4o</span>
+      <span class="model-badge px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-semibold">⚡ GPT-4o Mini</span>
+      <span class="model-badge px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-500/30 text-orange-300 text-xs font-semibold">🧠 Claude 3.5 Sonnet</span>
+      <span class="model-badge px-3 py-1.5 rounded-full bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold">💎 Gemini 2.5 Flash</span>
+      <span class="model-badge px-3 py-1.5 rounded-full bg-violet-500/20 border border-violet-500/30 text-violet-300 text-xs font-semibold">🔮 Gemini 2.5 Pro</span>
+    </div>
+
+    <!-- Input Card -->
+    <div class="w-full max-w-3xl card-glow rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm p-8">
+      <form id="compareForm" action="/result" method="get">
+        <label class="block text-sm font-semibold text-white/70 mb-3 uppercase tracking-wider">
+          💬 질문을 입력하세요
+        </label>
+        <textarea
+          id="promptInput"
+          name="prompt"
+          rows="5"
+          placeholder="예: 양자 컴퓨팅이 현재 암호화 기술에 미치는 영향을 설명해줘.&#10;예: 파이썬으로 피보나치 수열을 구현하는 가장 효율적인 방법은?&#10;예: 기후 변화의 주요 원인과 해결책을 요약해줘."
+          class="w-full bg-white/5 border border-white/15 rounded-xl px-5 py-4 text-white placeholder-white/30 text-base resize-none transition-all duration-200 focus:border-purple-500/60"
+          required
+          maxlength="2000"
+        ></textarea>
+
+        <!-- Character counter -->
+        <div class="flex justify-between items-center mt-2 mb-6">
+          <span class="text-xs text-white/30">최대 2,000자</span>
+          <span id="charCount" class="text-xs text-white/40">0 / 2,000</span>
+        </div>
+
+        <!-- Example prompts -->
+        <div class="mb-6">
+          <p class="text-xs text-white/40 mb-2 font-medium">💡 예시 질문 (클릭하면 입력됩니다)</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="example-btn px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all text-left">
+              양자 컴퓨팅이 현재 암호화 기술에 미치는 영향은?
+            </button>
+            <button type="button" class="example-btn px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all text-left">
+              파이썬으로 피보나치 수열을 구현하는 가장 효율적인 방법은?
+            </button>
+            <button type="button" class="example-btn px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all text-left">
+              기후 변화의 주요 원인과 해결책을 요약해줘.
+            </button>
+            <button type="button" class="example-btn px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all text-left">
+              블록체인 기술의 장단점을 설명해줘.
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <p class="text-xs text-white/40 mb-2 font-medium">💡 비교할 AI 모델 선택</p>
+          <div class="flex flex-wrap gap-2">
+            <label class="inline-flex items-center px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all cursor-pointer">
+              <input type="checkbox" name="models" value="gpt-4o" class="form-checkbox h-4 w-4 text-purple-600 bg-gray-800 border-gray-700 rounded mr-2" checked/> GPT-4o
+            </label>
+            <label class="inline-flex items-center px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all cursor-pointer">
+              <input type="checkbox" name="models" value="gpt-4o-mini" class="form-checkbox h-4 w-4 text-purple-600 bg-gray-800 border-gray-700 rounded mr-2" checked/> GPT-4o Mini
+            </label>
+            <label class="inline-flex items-center px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all cursor-pointer">
+              <input type="checkbox" name="models" value="claude-3-5-sonnet" class="form-checkbox h-4 w-4 text-purple-600 bg-gray-800 border-gray-700 rounded mr-2" checked/> Claude 3.5 Sonnet
+            </label>
+            <label class="inline-flex items-center px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all cursor-pointer">
+              <input type="checkbox" name="models" value="gemini-2-5-flash" class="form-checkbox h-4 w-4 text-purple-600 bg-gray-800 border-gray-700 rounded mr-2" checked/> Gemini 2.5 Flash
+            </label>
+            <label class="inline-flex items-center px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white/90 transition-all cursor-pointer">
+              <input type="checkbox" name="models" value="gemini-2-5-pro" class="form-checkbox h-4 w-4 text-purple-600 bg-gray-800 border-gray-700 rounded mr-2" checked/> Gemini 2.5 Pro
+            </label>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <p class="text-xs text-white/40 mb-2 font-medium">🔑 API 키 입력 <span class="text-red-400 font-bold">(선택한 모델의 키 필수)</span></p>
+          <input type="text" id="openai_api_key" name="openai_api_key" placeholder="OpenAI API Key" class="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-white placeholder-white/30 text-sm mb-2 transition-all duration-200 focus:border-purple-500/60"/>
+          <input type="text" id="anthropic_api_key" name="anthropic_api_key" placeholder="Anthropic API Key" class="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-white placeholder-white/30 text-sm mb-2 transition-all duration-200 focus:border-purple-500/60"/>
+          <input type="text" id="google_api_key" name="google_api_key" placeholder="Google API Key" class="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 text-white placeholder-white/30 text-sm transition-all duration-200 focus:border-purple-500/60"/>
+        </div>
+
+        <button type="submit" class="btn-primary w-full py-4 rounded-xl text-white font-bold text-lg tracking-wide shadow-lg">
+          ⚔ 비교 시작하기
+        </button>
+      </form>
+    </div>
+
+    <!-- Feature Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-12 w-full max-w-3xl">
+      <div class="rounded-xl bg-white/3 border border-white/8 p-5 text-center">
+        <div class="text-3xl mb-3">⚡</div>
+        <h3 class="font-semibold text-white/90 mb-1">실시간 병렬 처리</h3>
+        <p class="text-xs text-white/50">5개 모델을 동시에 호출하여 결과가 도착하는 순서대로 즉시 표시</p>
+      </div>
+      <div class="rounded-xl bg-white/3 border border-white/8 p-5 text-center">
+        <div class="text-3xl mb-3">📊</div>
+        <h3 class="font-semibold text-white/90 mb-1">정밀 메트릭 분석</h3>
+        <p class="text-xs text-white/50">응답 속도(ms), 토큰 사용량, 예상 비용($)을 정확하게 측정</p>
+      </div>
+      <div class="rounded-xl bg-white/3 border border-white/8 p-5 text-center">
+        <div class="text-3xl mb-3">📋</div>
+        <h3 class="font-semibold text-white/90 mb-1">히스토리 저장</h3>
+        <p class="text-xs text-white/50">모든 비교 결과를 브라우저에 자동 저장하여 언제든 재열람 가능</p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="relative z-10 border-t border-white/5 py-6 text-center text-white/30 text-sm">
+    AI Arena — Powered by Spring WebFlux &amp; Reactive SSE
+  </footer>
+
+  <script>
+    // ── Starfield ──────────────────────────────────────────────────────────────
+    (function() {
+      const container = document.getElementById('stars');
+      for (let i = 0; i < 120; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.style.cssText = `
+          left: ${Math.random() * 100}%;
+          top: ${Math.random() * 100}%;
+          --duration: ${2 + Math.random() * 4}s;
+          --opacity: ${0.2 + Math.random() * 0.6};
+          width: ${Math.random() > 0.8 ? 3 : 2}px;
+          height: ${Math.random() > 0.8 ? 3 : 2}px;
+        `;
+        container.appendChild(star);
+      }
+    })();
+
+    // ── Character counter ──────────────────────────────────────────────────────
+    const textarea = document.getElementById('promptInput');
+    const charCount = document.getElementById('charCount');
+    textarea.addEventListener('input', () => {
+      const len = textarea.value.length;
+      charCount.textContent = `${len.toLocaleString()} / 2,000`;
+      charCount.className = len > 1800
+        ? 'text-xs text-orange-400'
+        : len > 1500
+          ? 'text-xs text-yellow-400'
+          : 'text-xs text-white/40';
+    });
+
+    // ── Example prompt buttons ─────────────────────────────────────────────────
+    document.querySelectorAll('.example-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        textarea.value = btn.textContent.trim();
+        textarea.dispatchEvent(new Event('input'));
+        textarea.focus();
+      });
+    });
+
+    // ── Form submit guard ──────────────────────────────────────────────────────
+    document.getElementById('compareForm').addEventListener('submit', function(e) {
+      const val = textarea.value.trim();
+      let hasError = false;
+      if (!val) {
+        textarea.focus();
+        textarea.classList.add('border-red-500/60');
+        setTimeout(() => textarea.classList.remove('border-red-500/60'), 2000);
+        hasError = true;
+      }
+
+      const models = Array.from(document.querySelectorAll('input[name="models"]:checked')).map(cb => cb.value);
+      if (models.length === 0) {
+        alert('최소 하나 이상의 모델을 선택해주세요.');
+        hasError = true;
+      }
+
+      const requiresOpenai = models.some(m => m.startsWith('gpt'));
+      const requiresAnthropic = models.some(m => m.startsWith('claude'));
+      const requiresGoogle = models.some(m => m.startsWith('gemini'));
+
+      const openaiKey = document.getElementById('openai_api_key');
+      const anthropicKey = document.getElementById('anthropic_api_key');
+      const googleKey = document.getElementById('google_api_key');
+
+      if (requiresOpenai && !openaiKey.value.trim()) {
+        openaiKey.classList.add('border-red-500/60', 'bg-red-500/10');
+        setTimeout(() => openaiKey.classList.remove('border-red-500/60', 'bg-red-500/10'), 2000);
+        hasError = true;
+      }
+      if (requiresAnthropic && !anthropicKey.value.trim()) {
+        anthropicKey.classList.add('border-red-500/60', 'bg-red-500/10');
+        setTimeout(() => anthropicKey.classList.remove('border-red-500/60', 'bg-red-500/10'), 2000);
+        hasError = true;
+      }
+      if (requiresGoogle && !googleKey.value.trim()) {
+        googleKey.classList.add('border-red-500/60', 'bg-red-500/10');
+        setTimeout(() => googleKey.classList.remove('border-red-500/60', 'bg-red-500/10'), 2000);
+        hasError = true;
+      }
+
+      if (hasError) {
+        e.preventDefault();
+      }
+    });
+  </script>
+</body>
+</html>

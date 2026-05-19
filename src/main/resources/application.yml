@@ -1,0 +1,80 @@
+spring:
+  application:
+    name: aiarena
+
+  ai:
+    openai:
+      api-key: placeholder
+    anthropic:
+      api-key: placeholder
+    google:
+      genai:
+        api-key: placeholder
+
+  threads:
+    virtual:
+      enabled: true
+
+  thymeleaf:
+    cache: false
+    prefix: classpath:/templates/
+    suffix: .html
+    encoding: UTF-8
+
+  codec:
+    max-in-memory-size: 10MB
+
+server:
+  port: 8080
+
+logging:
+  level:
+    org.dyheo.aiarena: DEBUG
+    org.springframework.web.reactive: INFO
+
+# AI Model API Keys (set via environment variables or override here)
+# AI Model API Keys are now handled via UI input. Remove the API key placeholders.
+ai:
+  openai:
+    api-key: placeholder
+    base-url: https://api.openai.com/v1
+  anthropic:
+    api-key: placeholder
+    base-url: https://api.anthropic.com/v1
+    version: "2023-06-01"
+  google:
+    api-key: placeholder
+    base-url: https://generativelanguage.googleapis.com/v1beta
+
+  # Pricing per 1M tokens (USD) - as of 2025
+  models:
+    gpt-4o:
+      id: gpt-4o
+      display-name: GPT-4o
+      provider: OpenAI
+      input-price-per-million: 2.50
+      output-price-per-million: 10.00
+    gpt-4o-mini:
+      id: gpt-4o-mini
+      display-name: GPT-4o Mini
+      provider: OpenAI
+      input-price-per-million: 0.15
+      output-price-per-million: 0.60
+    claude-3-5-sonnet:
+      id: claude-3-5-sonnet-20241022
+      display-name: Claude 3.5 Sonnet
+      provider: Anthropic
+      input-price-per-million: 3.00
+      output-price-per-million: 15.00
+    gemini-2-5-flash:
+      id: gemini-2.5-flash
+      display-name: Gemini 2.5 Flash
+      provider: Google
+      input-price-per-million: 0.075
+      output-price-per-million: 0.30
+    gemini-2-5-pro:
+      id: gemini-2.5-pro
+      display-name: Gemini 2.5 Pro
+      provider: Google
+      input-price-per-million: 1.25
+      output-price-per-million: 5.00

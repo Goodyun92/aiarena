@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Arena — 히스토리</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    body { background: #0f0f1a; }
+
+    .gradient-text {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .card-gpt4o       { border-color: rgba(16,185,129,0.35); }
+    .card-gpt4o-mini  { border-color: rgba(59,130,246,0.35); }
+    .card-claude      { border-color: rgba(249,115,22,0.35); }
+    .card-gemini-flash{ border-color: rgba(6,182,212,0.35); }
+    .card-gemini-pro  { border-color: rgba(139,92,246,0.35); }
+
+    .card-gpt4o       .card-header { background: linear-gradient(135deg,rgba(16,185,129,.15),rgba(16,185,129,.05)); }
+    .card-gpt4o-mini  .card-header { background: linear-gradient(135deg,rgba(59,130,246,.15),rgba(59,130,246,.05)); }
+    .card-claude      .card-header { background: linear-gradient(135deg,rgba(249,115,22,.15),rgba(249,115,22,.05)); }
+    .card-gemini-flash .card-header{ background: linear-gradient(135deg,rgba(6,182,212,.15),rgba(6,182,212,.05)); }
+    .card-gemini-pro  .card-header { background: linear-gradient(135deg,rgba(139,92,246,.15),rgba(139,92,246,.05)); }
+
+    .prose-ai { color: rgba(255,255,255,.85); line-height: 1.75; font-size: .9rem; }
+    .prose-ai h1,.prose-ai h2,.prose-ai h3 { color:#fff; font-weight:700; margin:.9em 0 .4em; }
+    .prose-ai h1 { font-size:1.3em; }
+    .prose-ai h2 { font-size:1.15em; }
+    .prose-ai h3 { font-size:1.05em; }
+    .prose-ai p  { margin:.5em 0; }
+    .prose-ai ul,.prose-ai ol { padding-left:1.4em; margin:.5em 0; }
+    .prose-ai li { margin:.25em 0; }
+    .prose-ai code {
+      background:rgba(255,255,255,.1); padding:.15em .4em;
+      border-radius:4px; font-size:.85em; font-family:monospace;
+    }
+    .prose-ai pre {
+      background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.1);
+      border-radius:8px; padding:1em; overflow-x:auto; margin:.75em 0;
+    }
+    .prose-ai pre code { background:none; padding:0; font-size:.82em; }
+    .prose-ai blockquote {
+      border-left:3px solid rgba(102,126,234,.6);
+      padding-left:.9em; color:rgba(255,255,255,.6); margin:.5em 0;
+    }
+    .prose-ai strong { color:#fff; }
+    .prose-ai a { color:#a78bfa; text-decoration:underline; }
+    .prose-ai table { width:100%; border-collapse:collapse; margin:.75em 0; font-size:.85em; }
+    .prose-ai th { background:rgba(255,255,255,.08); padding:.4em .7em; text-align:left; }
+    .prose-ai td { padding:.4em .7em; border-top:1px solid rgba(255,255,255,.07); }
+
+    @keyframes cardAppear {
+      from { opacity:0; transform:translateY(16px) scale(.98); }
+      to   { opacity:1; transform:translateY(0) scale(1); }
+    }
+    .card-appear { animation: cardAppear .45s cubic-bezier(.22,1,.36,1) forwards; }
+
+    @keyframes badgePop {
+      0%   { transform:scale(0); opacity:0; }
+      60%  { transform:scale(1.2); }
+      100% { transform:scale(1); opacity:1; }
+    }
+    .badge-pop { animation: badgePop .4s cubic-bezier(.22,1,.36,1) forwards; }
+
+    .stars { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:0; overflow:hidden; }
+    .star  { position:absolute; width:2px; height:2px; background:white; border-radius:50%;
+             animation:twinkle var(--duration) ease-in-out infinite; opacity:var(--opacity); }
+    @keyframes twinkle { 0%,100%{opacity:var(--opacity);} 50%{opacity:.1;} }
+
+    /* Modal styles */
+    .modal-overlay { background-color: rgba(0, 0, 0, 0.7); }
+    .modal-content { max-height: 90vh; }
+
+  </style>
+</head>
+<body class="min-h-screen text-white flex flex-col">
+
+  <div class="stars" id="stars"></div>
+
+  <!-- Navigation -->
+  <nav class="relative z-10 border-b border-white/10 bg-black/30 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-lg font-bold shadow-lg">⚔</div>
+        <span class="text-xl font-bold gradient-text">AI Arena</span>
+      </a>
+      <div class="flex items-center gap-2">
+        <a href="/" class="px-4 py-2 rounded-lg hover:bg-white/10 text-sm font-medium text-white/70 hover:text-white transition-all">
+          🆚 비교 시작
+        </a>
+        <a href="/history" class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition-all">
+          📋 히스토리
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="relative z-10 flex-1 max-w-7xl mx-auto w-full px-4 md:px-6 py-8">
+    <h1 class="text-4xl font-black gradient-text mb-8">📋 비교 히스토리</h1>
+
+    <div id="historyList" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <p id="noHistory" class="text-white/50 text-center col-span-full text-lg mt-10 hidden">
+        아직 저장된 비교 기록이 없습니다. <a href="/" class="text-purple-400 hover:underline">새 비교를 시작</a>해보세요!
+      </p>
+    </div>
+
+  </main>
+
+  <footer class="relative z-10 border-t border-white/5 py-5 text-center text-white/25 text-xs">
+    AI Arena — Powered by Spring WebFlux & Reactive SSE
+  </footer>
+
+  <!-- Modal for viewing history entry details -->
+  <div id="historyModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50 hidden modal-overlay">
+    <div class="bg-white/5 border border-white/10 rounded-2xl shadow-xl w-full max-w-5xl modal-content flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
+        <h2 class="text-2xl font-bold text-white/90">비교 상세</h2>
+        <button id="closeModalBtn" class="text-white/50 hover:text-white text-3xl leading-none">
+          &times;
+        </button>
+      </div>
+
+      <!-- Modal Body (Comparison Details) -->
+      <div class="p-6 overflow-y-auto flex-1 custom-scrollbar">
+        <div class="mb-6 rounded-xl bg-white/5 border border-white/10 p-4">
+          <p class="text-xs font-semibold text-white/40 uppercase tracking-wider mb-1">질문</p>
+          <p id="modalPrompt" class="text-white/90 text-base leading-relaxed"></p>
+          <p id="modalTimestamp" class="text-xs text-white/50 mt-2"></p>
+          <p id="modalDuration" class="text-xs text-white/50"></p>
+        </div>
+
+        <div id="modalCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <!-- AI Comparison Result Cards will be injected here -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // ── Starfield ─────────────────────────────────────────────────────────────
+    (function() {
+      const c = document.getElementById("stars");
+      for (let i = 0; i < 100; i++) {
+        const s = document.createElement("div");
+        s.className = "star";
+        s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;--duration:${2+Math.random()*4}s;--opacity:${0.15+Math.random()*0.5};`;
+        c.appendChild(s);
+      }
+    })();
+
+    // ── marked.js config ──────────────────────────────────────────────────────
+    marked.setOptions({ breaks: true, gfm: true });
+
+    // ── LocalStorage keys and constants ───────────────────────────────────────
+    const HISTORY_KEY = "arenaHistory";
+
+    const MODEL_CARD_MAP = {
+      "gpt-4o":           "gpt-4o",
+      "gpt-4o-mini":      "gpt-4o-mini",
+      "claude-3-5-sonnet":"claude-3-5-sonnet",
+      "gemini-1-5-flash": "gemini-1-5-flash",
+      "gemini-1-5-pro":   "gemini-1-5-pro",
+    };
+
+    // ── HTML escape helper ────────────────────────────────────────────────────
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g,"&").replace(/</g,"<")
+        .replace(/>/g,">").replace(/"/g,""");
+    }
+
+    // ── Render single result card (used in modal) ─────────────────────────────
+    function renderResultCard(dto) {
+      const cardId = MODEL_CARD_MAP[dto.modelKey];
+      if (!cardId) return "";
+
+      const badgeHtml = dto.badge ? `
+        <span class="px-2 py-1 rounded-full ${dto.badge.color} text-xs font-bold badge-pop">${dto.badge.text}</span>`
+        : "";
+
+      if (dto.error) {
+        return `
+          <div class="${cardId} result-card rounded-2xl bg-white/5 border-2 overflow-hidden flex flex-col card-appear">
+            <div class="card-header px-5 py-4 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">${dto.modelKey.includes("gpt") ? "🤖" : dto.modelKey.includes("claude") ? "🧠" : "💎"}</span>
+                <div>
+                  <p class="font-bold text-white text-sm">${escHtml(dto.displayName)}</p>
+                  <p class="text-xs text-white/50">${escHtml(dto.provider)}</p>
+                </div>
+              </div>
+              ${badgeHtml}
+            </div>
+            <div class="px-5 py-4 flex-1 flex flex-col">
+              <div class="flex items-start gap-2 text-red-400">
+                <span class="text-lg mt-0.5">⚠</span>
+                <div>
+                  <p class="font-semibold text-sm mb-1">오류 발생</p>
+                  <p class="text-xs text-red-300/80 break-all">${escHtml(dto.errorMessage || "알 수 없는 오류")}</p>
+                </div>
+              </div>
+            </div>
+            <div class="px-5 py-3 border-t border-white/8 grid grid-cols-3 gap-2">
+              <div class="col-span-3 text-center text-xs text-white/30 py-1">메트릭 없음</div>
+            </div>
+          </div>`;
+      }
+
+      const renderedText = marked.parse(dto.responseText || "");
+      const latency = dto.latencyMs ? dto.latencyMs.toLocaleString() + " ms" : "—";
+      const tokens  = dto.totalTokens ? dto.totalTokens.toLocaleString() : "—";
+      const cost    = dto.estimatedCostUsd != null
+        ? (dto.estimatedCostUsd < 0.000001 ? "< $0.000001" : "$" + dto.estimatedCostUsd.toFixed(6))
+        : "—";
+
+      return `
+        <div class="${cardId} result-card rounded-2xl bg-white/5 border-2 overflow-hidden flex flex-col card-appear">
+          <div class="card-header px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">${dto.modelKey.includes("gpt") ? "🤖" : dto.modelKey.includes("claude") ? "🧠" : "💎"}</span>
+              <div>
+                <p class="font-bold text-white text-sm">${escHtml(dto.displayName)}</p>
+                <p class="text-xs text-white/50">${escHtml(dto.provider)}</p>
+              </div>
+            </div>
+            ${badgeHtml}
+          </div>
+          <div class="px-5 py-4 flex-1 flex flex-col">
+            <div class="prose-ai overflow-auto max-h-72 mb-4">${renderedText}</div>
+          </div>
+          <div class="px-5 py-3 border-t border-white/8 grid grid-cols-3 gap-2">
+            <div class="text-center">
+              <p class="text-xs text-white/40">⏱ 속도</p>
+              <p class="text-xs font-bold text-white/90 mt-0.5">${latency}</p>
+            </div>
+            <div class="text-center">
+              <p class="text-xs text-white/40">🔢 토큰</p>
+              <p class="text-xs font-bold text-white/90 mt-0.5">${tokens}</p>
+            </div>
+            <div class="text-center">
+              <p class="text-xs text-white/40">💵 비용</p>
+              <p class="text-xs font-bold text-white/90 mt-0.5">${cost}</p>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // ── Award badges to results for display ───────────────────────────────────
+    function addBadgesToResults(results) {
+      const valid = results.filter(r => !r.error && r.latencyMs > 0);
+      if (valid.length === 0) return;
+
+      const fastest = valid.reduce((a, b) => a.latencyMs < b.latencyMs ? a : b);
+      const cheapest = valid.reduce((a, b) => a.estimatedCostUsd < b.estimatedCostUsd ? a : b);
+
+      results.forEach(r => {
+        if (r.modelKey === fastest.modelKey) {
+          r.badge = { text: "👑 최고 속도", color: "bg-yellow-500/20 border-yellow-500/40" };
+        }
+        if (r.modelKey === cheapest.modelKey && r.modelKey !== fastest.modelKey) {
+          r.badge = { text: "💰 가성비 탑", color: "bg-green-500/20 border-green-500/40" };
+        } else if (r.modelKey === cheapest.modelKey && r.modelKey === fastest.modelKey) {
+            // If same model wins both, just add fastest badge for now. Optionally find second cheapest.
+            if (!r.badge) { // Only if not already fastest
+                r.badge = { text: "👑 최고 & 💰 가성비", color: "bg-gradient-to-r from-yellow-500/20 to-green-500/20 border-yellow-500/40" };
+            } else {
+                r.badge.text = "👑 최고 & 💰 가성비";
+                r.badge.color = "bg-gradient-to-r from-yellow-500/20 to-green-500/20 border-yellow-500/40";
+            }
+        }
+      });
+    }
+
+    // ── Load and display history entries ──────────────────────────────────────
+    function loadHistory() {
+      const historyListEl = document.getElementById("historyList");
+      const noHistoryEl   = document.getElementById("noHistory");
+      historyListEl.innerHTML = ""; // Clear previous entries
+
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        const history = raw ? JSON.parse(raw) : [];
+
+        if (history.length === 0) {
+          noHistoryEl.classList.remove("hidden");
+          return;
+        }
+        noHistoryEl.classList.add("hidden");
+
+        history.forEach(entry => {
+          const totalCost = entry.results.reduce((sum, r) => sum + (r.estimatedCostUsd || 0), 0);
+          const formattedCost = totalCost < 0.000001 ? "< $0.000001" : "$" + totalCost.toFixed(6);
+
+          const createdAt = new Date(entry.createdAt).toLocaleString("ko-KR", {
+            year: "numeric", month: "long", day: "numeric",
+            hour: "2-digit", minute: "2-digit", second: "2-digit"
+          });
+
+          const cardHtml = `
+            <div class="bg-white/5 border border-white/10 rounded-2xl p-5 cursor-pointer hover:bg-white/10 transition-colors history-card" data-session-id="${entry.sessionId}">
+              <p class="text-xs font-semibold text-white/40 mb-1">질문</p>
+              <p class="text-white/90 mb-3 line-clamp-2">${escHtml(entry.userPrompt)}</p>
+              <div class="flex items-center justify-between text-xs text-white/50">
+                <span>${createdAt}</span>
+                <span class="px-2 py-1 rounded-full bg-blue-500/20 text-blue-300 font-medium">
+                  총 비용: ${formattedCost}
+                </span>
+              </div>
+            </div>`;
+          historyListEl.insertAdjacentHTML("beforeend", cardHtml);
+        });
+
+        // Add click listeners to history cards
+        document.querySelectorAll(".history-card").forEach(card => {
+          card.addEventListener("click", (event) => {
+            const sessionId = event.currentTarget.dataset.sessionId;
+            const entry = history.find(e => e.sessionId === sessionId);
+            if (entry) {
+              openModal(entry);
+            }
+          });
+        });
+
+      } catch (e) {
+        console.error("[AI Arena] Failed to load history:", e);
+        noHistoryEl.classList.remove("hidden");
+      }
+    }
+
+    // ── Modal functionality ───────────────────────────────────────────────────
+    const modal = document.getElementById("historyModal");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+
+    closeModalBtn.addEventListener("click", () => modal.classList.add("hidden"));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        modal.classList.add("hidden");
+      }
+    });
+
+    function openModal(entry) {
+      document.getElementById("modalPrompt").textContent = entry.userPrompt;
+
+      const createdAt = new Date(entry.createdAt).toLocaleString("ko-KR", {
+        year: "numeric", month: "long", day: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+      document.getElementById("modalTimestamp").textContent = `비교 시간: ${createdAt}`;
+
+      const totalDuration = entry.totalDurationMs ? `${entry.totalDurationMs.toLocaleString()} ms` : "—";
+      document.getElementById("modalDuration").textContent = `총 소요 시간: ${totalDuration}`;
+
+      const modalCardsGrid = document.getElementById("modalCardsGrid");
+      modalCardsGrid.innerHTML = "";
+
+      // Add badges to the results for display in the modal
+      addBadgesToResults(entry.results);
+
+      entry.results.forEach(result => {
+        modalCardsGrid.insertAdjacentHTML("beforeend", renderResultCard(result));
+      });
+
+      modal.classList.remove("hidden");
+    }
+
+    // ── Initial load ──────────────────────────────────────────────────────────
+    document.addEventListener("DOMContentLoaded", loadHistory);
+  </script>
+</body>
+</html>

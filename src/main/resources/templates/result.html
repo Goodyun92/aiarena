@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Arena — 비교 결과</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- marked.js for Markdown rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    body { background: #0f0f1a; }
+
+    .gradient-text {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Model card colours */
+    .card-gpt4o       { border-color: rgba(16,185,129,0.35); }
+    .card-gpt4o-mini  { border-color: rgba(59,130,246,0.35); }
+    .card-claude      { border-color: rgba(249,115,22,0.35); }
+    .card-gemini-flash{ border-color: rgba(6,182,212,0.35); }
+    .card-gemini-pro  { border-color: rgba(139,92,246,0.35); }
+
+    .card-gpt4o       .card-header { background: linear-gradient(135deg,rgba(16,185,129,.15),rgba(16,185,129,.05)); }
+    .card-gpt4o-mini  .card-header { background: linear-gradient(135deg,rgba(59,130,246,.15),rgba(59,130,246,.05)); }
+    .card-claude      .card-header { background: linear-gradient(135deg,rgba(249,115,22,.15),rgba(249,115,22,.05)); }
+    .card-gemini-flash .card-header{ background: linear-gradient(135deg,rgba(6,182,212,.15),rgba(6,182,212,.05)); }
+    .card-gemini-pro  .card-header { background: linear-gradient(135deg,rgba(139,92,246,.15),rgba(139,92,246,.05)); }
+
+    /* Skeleton shimmer */
+    @keyframes shimmer {
+      0%   { background-position: -400px 0; }
+      100% { background-position: 400px 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,.04) 25%, rgba(255,255,255,.10) 50%, rgba(255,255,255,.04) 75%);
+      background-size: 400px 100%;
+      animation: shimmer 1.6s infinite;
+      border-radius: 6px;
+    }
+
+    /* Markdown prose */
+    .prose-ai { color: rgba(255,255,255,.85); line-height: 1.75; font-size: .9rem; }
+    .prose-ai h1,.prose-ai h2,.prose-ai h3 { color:#fff; font-weight:700; margin:.9em 0 .4em; }
+    .prose-ai h1 { font-size:1.3em; }
+    .prose-ai h2 { font-size:1.15em; }
+    .prose-ai h3 { font-size:1.05em; }
+    .prose-ai p  { margin:.5em 0; }
+    .prose-ai ul,.prose-ai ol { padding-left:1.4em; margin:.5em 0; }
+    .prose-ai li { margin:.25em 0; }
+    .prose-ai code {
+      background:rgba(255,255,255,.1); padding:.15em .4em;
+      border-radius:4px; font-size:.85em; font-family:monospace;
+    }
+    .prose-ai pre {
+      background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.1);
+      border-radius:8px; padding:1em; overflow-x:auto; margin:.75em 0;
+    }
+    .prose-ai pre code { background:none; padding:0; font-size:.82em; }
+    .prose-ai blockquote {
+      border-left:3px solid rgba(102,126,234,.6);
+      padding-left:.9em; color:rgba(255,255,255,.6); margin:.5em 0;
+    }
+    .prose-ai strong { color:#fff; }
+    .prose-ai a { color:#a78bfa; text-decoration:underline; }
+    .prose-ai table { width:100%; border-collapse:collapse; margin:.75em 0; font-size:.85em; }
+    .prose-ai th { background:rgba(255,255,255,.08); padding:.4em .7em; text-align:left; }
+    .prose-ai td { padding:.4em .7em; border-top:1px solid rgba(255,255,255,.07); }
+
+    /* Card appear animation */
+    @keyframes cardAppear {
+      from { opacity:0; transform:translateY(16px) scale(.98); }
+      to   { opacity:1; transform:translateY(0) scale(1); }
+    }
+    .card-appear { animation: cardAppear .45s cubic-bezier(.22,1,.36,1) forwards; }
+
+    /* Badge pulse */
+    @keyframes badgePop {
+      0%   { transform:scale(0); opacity:0; }
+      60%  { transform:scale(1.2); }
+      100% { transform:scale(1); opacity:1; }
+    }
+    .badge-pop { animation: badgePop .4s cubic-bezier(.22,1,.36,1) forwards; }
+
+    /* Progress bar */
+    #progressBar { transition: width .5s cubic-bezier(.4,0,.2,1); }
+
+    .stars { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:0; overflow:hidden; }
+    .star  { position:absolute; width:2px; height:2px; background:white; border-radius:50%;
+             animation:twinkle var(--duration) ease-in-out infinite; opacity:var(--opacity); }
+    @keyframes twinkle { 0%,100%{opacity:var(--opacity);} 50%{opacity:.1;} }
+  </style>
+</head>
+<body class="min-h-screen text-white flex flex-col">
+
+  <div class="stars" id="stars"></div>
+
+  <!-- Navigation -->
+  <nav class="relative z-10 border-b border-white/10 bg-black/30 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-lg font-bold shadow-lg">⚔</div>
+        <span class="text-xl font-bold gradient-text">AI Arena</span>
+      </a>
+      <div class="flex items-center gap-2">
+        <a href="/" class="px-4 py-2 rounded-lg hover:bg-white/10 text-sm font-medium text-white/70 hover:text-white transition-all">
+          🆚 비교 시작
+        </a>
+        <a href="/history" class="px-4 py-2 rounded-lg hover:bg-white/10 text-sm font-medium text-white/70 hover:text-white transition-all">
+          📋 히스토리
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="relative z-10 flex-1 max-w-7xl mx-auto w-full px-4 md:px-6 py-8">
+
+    <!-- ── Prompt display ─────────────────────────────────────────────────── -->
+    <div class="mb-6 rounded-2xl bg-white/5 border border-white/10 p-5 md:p-6">
+      <div class="flex items-start gap-3">
+        <span class="text-2xl mt-0.5">💬</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-semibold text-white/40 uppercase tracking-wider mb-1">비교 질문</p>
+          <p id="promptDisplay" class="text-white/90 text-base leading-relaxed break-words"
+             th:text="${prompt}">질문 로딩 중...</p>
+        </div>
+        <a href="/" class="shrink-0 px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 text-xs text-white/60 hover:text-white transition-all">
+          ✏ 재질문
+        </a>
+      </div>
+    </div>
+
+    <!-- ── Progress bar ───────────────────────────────────────────────────── -->
+    <div class="mb-8 rounded-2xl bg-white/5 border border-white/10 p-5">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-sm font-semibold text-white/80">📊 분석 진행 상황</span>
+        <span id="progressText" class="text-sm font-bold text-white/60">0 / 5 완료 (AI 모델 분석 중...)</span>
+      </div>
+      <div class="w-full bg-white/10 rounded-full h-4 overflow-hidden">
+        <div id="progressBar"
+             class="h-4 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 transition-all duration-500"
+             style="width: 0%">
+        </div>
+      </div>
+      <div class="flex justify-between mt-2">
+        <span class="text-xs text-white/30">0%</span>
+        <span id="progressPct" class="text-xs font-bold text-white/50">0%</span>
+        <span class="text-xs text-white/30">100%</span>
+      </div>
+    </div>
+
+    <!-- ── Result cards grid ──────────────────────────────────────────────── -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" id="cardsGrid">
+
+      <!-- GPT-4o -->
+      <div id="card-gpt-4o" class="card-gpt4o result-card rounded-2xl bg-white/5 border-2 overflow-hidden flex flex-col">
+        <div class="card-header px-5 py-4 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🤖</span>
+            <div>
+              <p class="font-bold text-white text-sm">GPT-4o</p>
+              <p class="text-xs text-white/50">OpenAI</p>
+            </div>
+          </div>
+          <div id="badge-gpt-4o" class="hidden"></div>
+        </div>
+        <div class="px-5 py-4 flex-1 flex flex-col" id="content-gpt-4o">
+          <div class="skeleton h-3 w-3/4 mb-2"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-5/6 mb-2"></div>
+          <div class="skeleton h-3 w-2/3 mb-4"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-4/5"></div>
+        </div>
+        <div class="px-5 py-3 border-t border-white/8 grid grid-cols-3 gap-2" id="metrics-gpt-4o">
+          <div class="text-center"><p class="text-xs text-white/40">속도</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">토큰</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">비용</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+        </div>
+      </div>
+
+      <!-- GPT-4o Mini -->
+      <div id="card-gpt-4o-mini" class="card-gpt4o-mini result-card rounded-2xl bg-white/5 border-2 overflow-hidden flex flex-col">
+        <div class="card-header px-5 py-4 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">⚡</span>
+            <div>
+              <p class="font-bold text-white text-sm">GPT-4o Mini</p>
+              <p class="text-xs text-white/50">OpenAI</p>
+            </div>
+          </div>
+          <div id="badge-gpt-4o-mini" class="hidden"></div>
+        </div>
+        <div class="px-5 py-4 flex-1 flex flex-col" id="content-gpt-4o-mini">
+          <div class="skeleton h-3 w-3/4 mb-2"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-5/6 mb-2"></div>
+          <div class="skeleton h-3 w-2/3 mb-4"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-4/5"></div>
+        </div>
+        <div class="px-5 py-3 border-t border-white/8 grid grid-cols-3 gap-2" id="metrics-gpt-4o-mini">
+          <div class="text-center"><p class="text-xs text-white/40">속도</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">토큰</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">비용</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+        </div>
+      </div>
+
+      <!-- Claude 3.5 Sonnet -->
+      <div id="card-claude-3-5-sonnet" class="card-claude result-card rounded-2xl bg-white/5 border-2 overflow-hidden flex flex-col">
+        <div class="card-header px-5 py-4 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🧠</span>
+            <div>
+              <p class="font-bold text-white text-sm">Claude 3.5 Sonnet</p>
+              <p class="text-xs text-white/50">Anthropic</p>
+            </div>
+          </div>
+          <div id="badge-claude-3-5-sonnet" class="hidden"></div>
+        </div>
+        <div class="px-5 py-4 flex-1 flex flex-col" id="content-claude-3-5-sonnet">
+          <div class="skeleton h-3 w-3/4 mb-2"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-5/6 mb-2"></div>
+          <div class="skeleton h-3 w-2/3 mb-4"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-4/5"></div>
+        </div>
+        <div class="px-5 py-3 border-t border-white/8 grid grid-cols-3 gap-2" id="metrics-claude-3-5-sonnet">
+          <div class="text-center"><p class="text-xs text-white/40">속도</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">토큰</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">비용</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+        </div>
+      </div>
+
+      <!-- Gemini 2.5 Flash -->
+      <div id="card-gemini-2-5-flash" class="card-gemini-flash result-card rounded-2xl bg-white/5 border-2 overflow-hidden flex flex-col">
+        <div class="card-header px-5 py-4 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">💎</span>
+            <div>
+              <p class="font-bold text-white text-sm">Gemini 2.5 Flash</p>
+              <p class="text-xs text-white/50">Google</p>
+            </div>
+          </div>
+          <div id="badge-gemini-2-5-flash" class="hidden"></div>
+        </div>
+        <div class="px-5 py-4 flex-1 flex flex-col" id="content-gemini-2-5-flash">
+          <div class="skeleton h-3 w-3/4 mb-2"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-5/6 mb-2"></div>
+          <div class="skeleton h-3 w-2/3 mb-4"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-4/5"></div>
+        </div>
+        <div class="px-5 py-3 border-t border-white/8 grid grid-cols-3 gap-2" id="metrics-gemini-2-5-flash">
+          <div class="text-center"><p class="text-xs text-white/40">속도</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">토큰</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">비용</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+        </div>
+      </div>
+
+      <!-- Gemini 2.5 Pro -->
+      <div id="card-gemini-2-5-pro" class="card-gemini-pro result-card rounded-2xl bg-white/5 border-2 overflow-hidden flex flex-col">
+        <div class="card-header px-5 py-4 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🔮</span>
+            <div>
+              <p class="font-bold text-white text-sm">Gemini 2.5 Pro</p>
+              <p class="text-xs text-white/50">Google</p>
+            </div>
+          </div>
+          <div id="badge-gemini-2-5-pro" class="hidden"></div>
+        </div>
+        <div class="px-5 py-4 flex-1 flex flex-col" id="content-gemini-2-5-pro">
+          <div class="skeleton h-3 w-3/4 mb-2"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-5/6 mb-2"></div>
+          <div class="skeleton h-3 w-2/3 mb-4"></div>
+          <div class="skeleton h-3 w-full mb-2"></div>
+          <div class="skeleton h-3 w-4/5"></div>
+        </div>
+        <div class="px-5 py-3 border-t border-white/8 grid grid-cols-3 gap-2" id="metrics-gemini-2-5-pro">
+          <div class="text-center"><p class="text-xs text-white/40">속도</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">토큰</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+          <div class="text-center"><p class="text-xs text-white/40">비용</p><p class="skeleton h-4 w-12 mx-auto mt-1"></p></div>
+        </div>
+      </div>
+
+    </div><!-- /cardsGrid -->
+
+    <!-- ── Action buttons (shown after completion) ────────────────────────── -->
+    <div id="actionBar" class="hidden mt-8 flex flex-wrap gap-3 justify-center">
+      <a href="/" class="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold transition-all">
+        🆚 새 비교 시작
+      </a>
+      <a href="/history" class="px-6 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-sm font-semibold transition-all shadow-lg">
+        📋 히스토리 보기
+      </a>
+    </div>
+
+  </main>
+
+  <footer class="relative z-10 border-t border-white/5 py-5 text-center text-white/25 text-xs">
+    AI Arena — Powered by Spring WebFlux &amp; Reactive SSE
+  </footer>
+
+  <!-- ════════════════════════════════════════════════════════════════════════
+       JavaScript — SSE client, progress bar, card updates, LocalStorage
+  ════════════════════════════════════════════════════════════════════════ -->
+  <script th:inline="javascript">
+    /*<![CDATA[*/
+
+    // ── Starfield ─────────────────────────────────────────────────────────────
+    (function() {
+      const c = document.getElementById('stars');
+      for (let i = 0; i < 100; i++) {
+        const s = document.createElement('div');
+        s.className = 'star';
+        s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;--duration:${2+Math.random()*4}s;--opacity:${0.15+Math.random()*0.5};`;
+        c.appendChild(s);
+      }
+    })();
+
+    // ── marked.js config ──────────────────────────────────────────────────────
+    marked.setOptions({ breaks: true, gfm: true });
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    const selectedModelsStr = /*[[${models}]]*/ "";
+    const selectedModelsArr = selectedModelsStr ? selectedModelsStr.split(',').filter(Boolean) : [];
+    const TOTAL_MODELS = selectedModelsArr.length > 0 ? selectedModelsArr.length : 5;
+    let completedCount = 0;
+    const collectedResults = [];
+    const startTime = Date.now();
+
+    // Prompt from Thymeleaf (server-side rendered)
+    const userPrompt = /*[[${prompt}]]*/ '';
+
+    // Map: modelKey → card DOM id prefix
+    const MODEL_CARD_MAP = {
+      'gpt-4o':           'gpt-4o',
+      'gpt-4o-mini':      'gpt-4o-mini',
+      'claude-3-5-sonnet':'claude-3-5-sonnet',
+      'gemini-2-5-flash': 'gemini-2-5-flash',
+      'gemini-2-5-pro':   'gemini-2-5-pro',
+    };
+
+    // Hide unselected cards initially
+    document.addEventListener("DOMContentLoaded", () => {
+        if (selectedModelsArr.length > 0) {
+            Object.keys(MODEL_CARD_MAP).forEach(key => {
+                if (!selectedModelsArr.includes(key)) {
+                    const cardId = MODEL_CARD_MAP[key];
+                    const el = document.getElementById('card-' + cardId);
+                    if (el) el.style.display = 'none';
+                }
+            });
+        }
+    });
+
+    // ── Progress helpers ──────────────────────────────────────────────────────
+    function updateProgress(count) {
+      const pct = Math.round((count / TOTAL_MODELS) * 100);
+      const bar  = document.getElementById('progressBar');
+      const text = document.getElementById('progressText');
+      const pctEl= document.getElementById('progressPct');
+
+      bar.style.width = pct + '%';
+      pctEl.textContent = pct + '%';
+
+      if (count < TOTAL_MODELS) {
+        text.textContent = `현재 ${count} / ${TOTAL_MODELS} 완료 (AI 모델 분석 중...)`;
+        bar.className = 'h-4 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 transition-all duration-500';
+      } else {
+        text.textContent = '✅ 비교 완료!';
+        text.className = 'text-sm font-bold text-emerald-400';
+        bar.className = 'h-4 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500';
+      }
+    }
+
+    // ── Card update ───────────────────────────────────────────────────────────
+    function updateCard(dto) {
+      const key = dto.modelKey;
+      const cardId = MODEL_CARD_MAP[key];
+      if (!cardId) return;
+
+      const contentEl = document.getElementById('content-' + cardId);
+      const metricsEl = document.getElementById('metrics-' + cardId);
+      const cardEl    = document.getElementById('card-' + cardId);
+      if (!contentEl || !metricsEl || !cardEl) return;
+
+      // Animate card appearance
+      cardEl.classList.add('card-appear');
+
+      if (dto.error) {
+        contentEl.innerHTML = `
+          <div class="flex items-start gap-2 text-red-400">
+            <span class="text-lg mt-0.5">⚠</span>
+            <div>
+              <p class="font-semibold text-sm mb-1">오류 발생</p>
+              <p class="text-xs text-red-300/80 break-all">${escHtml(dto.errorMessage || '알 수 없는 오류')}</p>
+            </div>
+          </div>`;
+        metricsEl.innerHTML = `<div class="col-span-3 text-center text-xs text-white/30 py-1">메트릭 없음</div>`;
+        return;
+      }
+
+      // Render markdown response
+      const rendered = marked.parse(dto.responseText || '');
+      contentEl.innerHTML = `<div class="prose-ai overflow-auto max-h-72">${rendered}</div>`;
+
+      // Metrics
+      const latency = dto.latencyMs ? dto.latencyMs.toLocaleString() + ' ms' : '—';
+      const tokens  = dto.totalTokens ? dto.totalTokens.toLocaleString() : '—';
+      const cost    = dto.estimatedCostUsd != null
+        ? (dto.estimatedCostUsd < 0.000001 ? '< $0.000001' : '$' + dto.estimatedCostUsd.toFixed(6))
+        : '—';
+
+      metricsEl.innerHTML = `
+        <div class="text-center">
+          <p class="text-xs text-white/40">⏱ 속도</p>
+          <p class="text-xs font-bold text-white/90 mt-0.5">${latency}</p>
+        </div>
+        <div class="text-center">
+          <p class="text-xs text-white/40">🔢 토큰</p>
+          <p class="text-xs font-bold text-white/90 mt-0.5">${tokens}</p>
+        </div>
+        <div class="text-center">
+          <p class="text-xs text-white/40">💵 비용</p>
+          <p class="text-xs font-bold text-white/90 mt-0.5">${cost}</p>
+        </div>`;
+    }
+
+    // ── Award badges ──────────────────────────────────────────────────────────
+    function awardBadges(results) {
+      const valid = results.filter(r => !r.error && r.latencyMs > 0);
+      if (valid.length === 0) return;
+
+      // Fastest
+      const fastest = valid.reduce((a, b) => a.latencyMs < b.latencyMs ? a : b);
+      // Cheapest
+      const cheapest = valid.reduce((a, b) => a.estimatedCostUsd < b.estimatedCostUsd ? a : b);
+
+      function showBadge(modelKey, html) {
+        const cardId = MODEL_CARD_MAP[modelKey];
+        if (!cardId) return;
+        const el = document.getElementById('badge-' + cardId);
+        if (!el) return;
+        el.innerHTML = html;
+        el.classList.remove('hidden');
+        el.classList.add('badge-pop');
+      }
+
+      showBadge(fastest.modelKey,
+        `<span class="px-2 py-1 rounded-full bg-yellow-500/20 border border-yellow-500/40 text-yellow-300 text-xs font-bold">👑 최고 속도</span>`);
+
+      if (cheapest.modelKey !== fastest.modelKey) {
+        showBadge(cheapest.modelKey,
+          `<span class="px-2 py-1 rounded-full bg-green-500/20 border border-green-500/40 text-green-300 text-xs font-bold">💰 가성비 탑</span>`);
+      } else {
+        // Same model wins both — find second cheapest for cost badge
+        const others = valid.filter(r => r.modelKey !== cheapest.modelKey);
+        if (others.length > 0) {
+          const secondCheapest = others.reduce((a, b) => a.estimatedCostUsd < b.estimatedCostUsd ? a : b);
+          showBadge(secondCheapest.modelKey,
+            `<span class="px-2 py-1 rounded-full bg-green-500/20 border border-green-500/40 text-green-300 text-xs font-bold">💰 가성비 탑</span>`);
+        }
+      }
+    }
+
+    // ── LocalStorage save ─────────────────────────────────────────────────────
+    function saveToHistory(results) {
+      const entry = {
+        sessionId:       crypto.randomUUID(),
+        userPrompt:      userPrompt,
+        createdAt:       new Date().toISOString(),
+        results:         results,
+        totalDurationMs: Date.now() - startTime,
+      };
+      try {
+        const raw = localStorage.getItem('arenaHistory');
+        const history = raw ? JSON.parse(raw) : [];
+        history.unshift(entry);          // newest first
+        if (history.length > 50) history.splice(50); // cap at 50 entries
+        localStorage.setItem('arenaHistory', JSON.stringify(history));
+        console.log('[AI Arena] History saved. Total entries:', history.length);
+      } catch (e) {
+        console.warn('[AI Arena] Failed to save history:', e);
+      }
+    }
+
+    // ── HTML escape helper ────────────────────────────────────────────────────
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // ── SSE EventSource ───────────────────────────────────────────────────────
+    const encodedPrompt = encodeURIComponent(userPrompt);
+    const selectedModels = /*[[${models}]]*/ "";
+    const openAiApiKey = /*[[${openaiApiKey}]]*/ "";
+    const anthropicApiKey = /*[[${anthropicApiKey}]]*/ "";
+    const googleApiKey = /*[[${googleApiKey}]]*/ "";
+
+    const queryParams = new URLSearchParams({
+      prompt: encodedPrompt,
+      models: selectedModels,
+    });
+    if (openAiApiKey) queryParams.append("openai_api_key", openAiApiKey);
+    if (anthropicApiKey) queryParams.append("anthropic_api_key", anthropicApiKey);
+    if (googleApiKey) queryParams.append("google_api_key", googleApiKey);
+
+    const evtSource = new EventSource(`/api/arena/compare-stream?${queryParams.toString()}`);
+
+    evtSource.addEventListener('result', function(e) {
+      try {
+        const dto = JSON.parse(e.data);
+        if (!dto || dto.modelKey === '__done__') return;
+
+        collectedResults.push(dto);
+        completedCount++;
+        updateProgress(completedCount);
+        updateCard(dto);
+
+        console.log(`[AI Arena] Received: ${dto.displayName} (${dto.latencyMs}ms)`);
+      } catch (err) {
+        console.error('[AI Arena] Failed to parse SSE result:', err, e.data);
+      }
+    });
+
+    evtSource.addEventListener('done', function() {
+      evtSource.close();
+      console.log('[AI Arena] SSE stream closed. All models responded.');
+
+      // Ensure progress shows 100% even if some models errored
+      updateProgress(TOTAL_MODELS);
+
+      // Award performance badges
+      awardBadges(collectedResults);
+
+      // Persist to LocalStorage
+      saveToHistory(collectedResults);
+
+      // Show action buttons
+      document.getElementById('actionBar').classList.remove('hidden');
+    });
+
+    evtSource.onerror = function(e) {
+      console.error('[AI Arena] SSE error:', e);
+      if (evtSource.readyState === EventSource.CLOSED) {
+        console.warn('[AI Arena] SSE connection closed unexpectedly.');
+        // Still try to finalise with whatever we have
+        if (completedCount > 0) {
+          updateProgress(TOTAL_MODELS);
+          awardBadges(collectedResults);
+          saveToHistory(collectedResults);
+          document.getElementById('actionBar').classList.remove('hidden');
+        }
+      }
+    };
+
+    /*]]>*/
+  </script>
+</body>
+</html>
