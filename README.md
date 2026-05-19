@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/1a89272b-0535-495f-8dfe-67c237344de1
+
 # AI Arena (AI 모델 비교기)
 
 하나의 프롬프트로 여러 AI 모델(OpenAI, Anthropic, Google)의 응답을 동시에 비교하고 테스트할 수 있는 웹 어플리케이션입니다. 각 AI 모델의 응답 시간(Latency), 소모 토큰 수 및 예상 비용을 한눈에 확인할 수 있습니다.
