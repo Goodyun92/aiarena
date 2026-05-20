@@ -108,12 +108,14 @@ public class AiArenaController {
             @RequestParam(name = "anthropic_api_key", required = false) String anthropicApiKey,
             @RequestParam(name = "google_api_key", required = false) String googleApiKey) {
 
-        log.info("SSE stream requested for prompt: [{}] with models: {}",
-                prompt.length() > 80 ? prompt.substring(0, 80) + "…" : prompt,
-                models);
+        log.info("========== [API Request] /api/arena/compare-stream ==========");
+        log.info("Prompt: {}", prompt.length() > 100 ? prompt.substring(0, 100) + "..." : prompt);
+        log.info("Selected Models: {}", models);
+        log.info("=============================================================");
 
         Flux<ServerSentEvent<AiCompareResultDto>> resultEvents = arenaService.compareAll(
                         prompt, models, openAiApiKey, anthropicApiKey, googleApiKey)
+                .doOnNext(dto -> log.info("[SSE Event] Prepared result for model: {}", dto.getModelKey()))
                 .map(dto -> ServerSentEvent.<AiCompareResultDto>builder()
                         .event("result")
                         .data(dto)
@@ -128,8 +130,11 @@ public class AiArenaController {
                                 .displayName("완료")
                                 .build())
                         .build()
-        );
+        ).doOnNext(e -> log.info("[SSE Event] Sent 'done' signal"));
 
-        return Flux.concat(resultEvents, doneEvent);
+        return Flux.concat(resultEvents, doneEvent)
+                .doOnSubscribe(s -> log.info("========== [SSE Connection Opened] =========="))
+                .doOnCancel(() -> log.info("========== [SSE Connection Cancelled by Client] =========="))
+                .doOnComplete(() -> log.info("========== [SSE Connection Completed] =========="));
     }
 }

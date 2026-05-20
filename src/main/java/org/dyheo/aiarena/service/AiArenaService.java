@@ -20,6 +20,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -91,9 +92,7 @@ public class AiArenaService {
             String userPrompt, List<String> selectedModels,
             String openAiApiKey, String anthropicApiKey, String googleApiKey) {
 
-        log.info("Starting parallel AI comparison for prompt: [{}] with models: {}",
-                userPrompt.length() > 80 ? userPrompt.substring(0, 80) + "…" : userPrompt,
-                selectedModels);
+        // Logs are now handled individually per task
 
         List<Mono<AiCompareResultDto>> individualCalls = selectedModels.stream()
                 .map(modelKey -> {
@@ -114,12 +113,14 @@ public class AiArenaService {
     // -------------------------------------------------------------------------
 
     private Mono<AiCompareResultDto> callOpenAi(String prompt, String modelKey, String apiKey) {
-        long startMs = System.currentTimeMillis();
+        long outerStartMs = System.currentTimeMillis();
         return Mono.defer(() -> {
+            long startMs = System.currentTimeMillis();
             AiProperties.ModelConfig cfg = props.getModels().get(modelKey);
             if (cfg == null) {
                 return Mono.just(errorResult(modelKey, "unknown", "OpenAI", "Model config not found"));
             }
+            log.info("[Task Start] Model: {}", cfg.getDisplayName());
             if (apiKey == null || apiKey.isBlank()) {
                 return Mono.just(errorResult(modelKey, cfg.getDisplayName(), cfg.getProvider(), "OpenAI API Key is missing."));
             }
@@ -132,12 +133,20 @@ public class AiArenaService {
                     .build();
 
             return Mono.fromCallable(() -> {
+                        log.info("[API Request Start] Provider: OpenAI | Model: {} ({}) | Prompt: [{}]", 
+                                cfg.getDisplayName(), cfg.getId(), prompt.replace("\n", " "));
                         ChatResponse response = chatModel.call(new Prompt(List.of(new UserMessage(prompt)),
                                 OpenAiChatOptions.builder().model(cfg.getId()).build()));
                         return parseOpenAiResponse(response, cfg, modelKey, startMs);
                     })
-                    .doOnSuccess(r -> log.debug("[{}] completed in {}ms", r.getDisplayName(), r.getLatencyMs()));
-        }).onErrorResume(ex -> Mono.just(handleError(ex, modelKey, "OpenAI Model", "OpenAI", startMs)));
+                    .doOnSuccess(r -> {
+                        String responseLog = r.getResponseText() != null ? r.getResponseText().replace("\n", " ") : "";
+                        log.info("[API Request End] Provider: OpenAI | Model: {} | Latency: {}ms | Tokens: (In: {}, Out: {}) | Result: [{}]", 
+                                r.getDisplayName(), r.getLatencyMs(), r.getInputTokens(), r.getOutputTokens(), responseLog);
+                    });
+        })
+        .subscribeOn(Schedulers.boundedElastic())
+        .onErrorResume(ex -> Mono.just(handleError(ex, modelKey, "OpenAI Model", "OpenAI", outerStartMs)));
     }
 
     private AiCompareResultDto parseOpenAiResponse(ChatResponse response, AiProperties.ModelConfig cfg,
@@ -175,12 +184,14 @@ public class AiArenaService {
     // -------------------------------------------------------------------------
 
     private Mono<AiCompareResultDto> callAnthropic(String prompt, String modelKey, String apiKey) {
-        long startMs = System.currentTimeMillis();
+        long outerStartMs = System.currentTimeMillis();
         return Mono.defer(() -> {
+            long startMs = System.currentTimeMillis();
             AiProperties.ModelConfig cfg = props.getModels().get(modelKey);
             if (cfg == null) {
                 return Mono.just(errorResult(modelKey, "unknown", "Anthropic", "Model config not found"));
             }
+            log.info("[Task Start] Model: {}", cfg.getDisplayName());
             if (apiKey == null || apiKey.isBlank()) {
                 return Mono.just(errorResult(modelKey, cfg.getDisplayName(), cfg.getProvider(), "Anthropic API Key is missing."));
             }
@@ -193,14 +204,22 @@ public class AiArenaService {
                     .build();
 
             return Mono.fromCallable(() -> {
+                        log.info("[API Request Start] Provider: Anthropic | Model: {} ({}) | Prompt: [{}]", 
+                                cfg.getDisplayName(), cfg.getId(), prompt.replace("\n", " "));
                         ChatResponse response = chatModel.call(new Prompt(List.of(new UserMessage(prompt)),
                                 AnthropicChatOptions.builder()
                                         .model(cfg.getId())
                                         .build()));
                         return parseAnthropicResponse(response, cfg, modelKey, startMs);
                     })
-                    .doOnSuccess(r -> log.debug("[{}] completed in {}ms", r.getDisplayName(), r.getLatencyMs()));
-        }).onErrorResume(ex -> Mono.just(handleError(ex, modelKey, "Anthropic Model", "Anthropic", startMs)));
+                    .doOnSuccess(r -> {
+                        String responseLog = r.getResponseText() != null ? r.getResponseText().replace("\n", " ") : "";
+                        log.info("[API Request End] Provider: Anthropic | Model: {} | Latency: {}ms | Tokens: (In: {}, Out: {}) | Result: [{}]", 
+                                r.getDisplayName(), r.getLatencyMs(), r.getInputTokens(), r.getOutputTokens(), responseLog);
+                    });
+        })
+        .subscribeOn(Schedulers.boundedElastic())
+        .onErrorResume(ex -> Mono.just(handleError(ex, modelKey, "Anthropic Model", "Anthropic", outerStartMs)));
     }
 
     private AiCompareResultDto parseAnthropicResponse(ChatResponse response, AiProperties.ModelConfig cfg,
@@ -236,12 +255,14 @@ public class AiArenaService {
     // -------------------------------------------------------------------------
 
     private Mono<AiCompareResultDto> callGemini(String prompt, String modelKey, String apiKey) {
-        long startMs = System.currentTimeMillis();
+        long outerStartMs = System.currentTimeMillis();
         return Mono.defer(() -> {
+            long startMs = System.currentTimeMillis();
             AiProperties.ModelConfig cfg = props.getModels().get(modelKey);
             if (cfg == null) {
                 return Mono.just(errorResult(modelKey, "unknown", "Google", "Model config not found"));
             }
+            log.info("[Task Start] Model: {}", cfg.getDisplayName());
             if (apiKey == null || apiKey.isBlank()) {
                 return Mono.just(errorResult(modelKey, cfg.getDisplayName(), cfg.getProvider(), "Google API Key is missing."));
             }
@@ -250,14 +271,22 @@ public class AiArenaService {
             GoogleGenAiChatModel chatModel = GoogleGenAiChatModel.builder().genAiClient(genAiClient).build();
 
             return Mono.fromCallable(() -> {
+                        log.info("[API Request Start] Provider: Google | Model: {} ({}) | Prompt: [{}]", 
+                                cfg.getDisplayName(), cfg.getId(), prompt.replace("\n", " "));
                         ChatResponse response = chatModel.call(new Prompt(List.of(new UserMessage(prompt)),
                                 GoogleGenAiChatOptions.builder()
                                         .model(cfg.getId())
                                         .build()));
                         return parseGeminiResponse(response, cfg, modelKey, startMs);
                     })
-                    .doOnSuccess(r -> log.debug("[{}] completed in {}ms", r.getDisplayName(), r.getLatencyMs()));
-        }).onErrorResume(ex -> Mono.just(handleError(ex, modelKey, "Gemini Model", "Google", startMs)));
+                    .doOnSuccess(r -> {
+                        String responseLog = r.getResponseText() != null ? r.getResponseText().replace("\n", " ") : "";
+                        log.info("[API Request End] Provider: Google | Model: {} | Latency: {}ms | Tokens: (In: {}, Out: {}) | Result: [{}]", 
+                                r.getDisplayName(), r.getLatencyMs(), r.getInputTokens(), r.getOutputTokens(), responseLog);
+                    });
+        })
+        .subscribeOn(Schedulers.boundedElastic())
+        .onErrorResume(ex -> Mono.just(handleError(ex, modelKey, "Gemini Model", "Google", outerStartMs)));
     }
 
     private AiCompareResultDto parseGeminiResponse(ChatResponse response, AiProperties.ModelConfig cfg,
