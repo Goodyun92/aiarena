@@ -60,6 +60,11 @@ gradlew.bat bootRun
 4. 질문(Prompt)을 작성하고 **[결과 비교하기]** 버튼을 클릭합니다.
 5. 실시간으로 각 모델의 답변과 속도, 비용이 표시되는 것을 확인합니다.
 
+> #### **[참고]** API Key 발급 방법
+> - OpenAI: https://platform.openai.com/api-keys
+> - Anthropic: https://platform.anthropic.com/api-keys
+> - Google: https://aistudio.google.com/app/api-keys
+
 ---
 
 ## 📂 프로젝트 핵심 구조
